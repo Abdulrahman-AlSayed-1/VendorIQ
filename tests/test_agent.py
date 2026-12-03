@@ -222,8 +222,8 @@ async def test_gemini_model_fallback_on_error(
     fallback_chat.send_message = AsyncMock(return_value=fallback_resp)
 
     async def mock_init_chat(user, model_name=None):
-        if model_name == "gemini-2.0-flash":
-            return CustomerTools(user), fallback_chat, "gemini-2.0-flash"
+        if model_name == "gemini-3.8-flash":
+            return CustomerTools(user), fallback_chat, "gemini-3.8-flash"
         return CustomerTools(user), primary_chat, "gemini-4-hydrogen"
 
     monkeypatch.setattr(mgr, "_init_chat", mock_init_chat)
@@ -242,7 +242,7 @@ async def test_gemini_model_fallback_on_error(
 
     # 3. Session now points to the fallback model
     session = mgr._sessions["+15554443322"]
-    assert session.current_model == "gemini-2.0-flash"
+    assert session.current_model == "gemini-3.8-flash"
     assert session.turn_count == 1
 
 
