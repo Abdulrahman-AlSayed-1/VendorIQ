@@ -240,4 +240,5 @@ For in-depth architectural and implementation specifications, see the `/docs` fo
 - **[Stripe Sandbox Integration Guide](docs/stripe_integration.md)**
 - **[Inventory Policy & Order Lifecycle](docs/inventory_and_orders.md)**
 - **[Implementation Roadmap & DoD](docs/implementation_roadmap.md)**
+- **[Demo Video (End-to-End Walkthrough)](docs/demo.mp4)**
 - **[Agent Engineering Guidelines](AGENTS.md)**
