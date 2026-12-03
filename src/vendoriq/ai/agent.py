@@ -152,27 +152,43 @@ class SessionManager:
             try:
                 response = await session.chat.send_message(text)
             except Exception as primary_err:
-                fallback_model = settings.GEMINI_FALLBACK_MODEL
-                if fallback_model and session.current_model != fallback_model:
+                fallback_models = [
+                    m.strip()
+                    for m in settings.GEMINI_FALLBACK_MODEL.split(",")
+                    if m.strip() and m.strip() != session.current_model
+                ]
+                if not fallback_models:
+                    raise
+
+                last_err: Exception = primary_err
+                response = None
+                for fallback_model in fallback_models:
                     logger.warning(
-                        "Primary Gemini model '%s' failed for %s: %s. Switching to fallback model '%s'...",
+                        "Gemini model '%s' failed for %s: %s. Switching to fallback model '%s'...",
                         session.current_model,
                         phone_number,
-                        primary_err,
+                        last_err,
                         fallback_model,
                     )
-                    init_res = await self._init_chat(
-                        session.user, model_name=fallback_model
-                    )
-                    if len(init_res) == 3:
-                        session.tools, session.chat, session.current_model = init_res
-                    else:
-                        session.tools, session.chat = init_res[0], init_res[1]
-                        session.current_model = fallback_model
+                    try:
+                        init_res = await self._init_chat(
+                            session.user, model_name=fallback_model
+                        )
+                        if len(init_res) == 3:
+                            session.tools, session.chat, session.current_model = (
+                                init_res
+                            )
+                        else:
+                            session.tools, session.chat = init_res[0], init_res[1]
+                            session.current_model = fallback_model
 
-                    response = await session.chat.send_message(text)
-                else:
-                    raise
+                        response = await session.chat.send_message(text)
+                        break
+                    except Exception as fb_err:  # noqa: BLE001
+                        last_err = fb_err
+
+                if response is None:
+                    raise last_err
 
             session.turn_count += 1
             session.last_active_at = datetime.now(UTC)

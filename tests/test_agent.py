@@ -216,6 +216,11 @@ async def test_gemini_model_fallback_on_error(
         )
     )
 
+    busy_fallback_chat = MagicMock()
+    busy_fallback_chat.send_message = AsyncMock(
+        side_effect=Exception("503 UNAVAILABLE: Model overloaded")
+    )
+
     fallback_chat = MagicMock()
     fallback_resp = MagicMock()
     fallback_resp.text = "Hello! I am ready to help you shop."
@@ -223,7 +228,9 @@ async def test_gemini_model_fallback_on_error(
 
     async def mock_init_chat(user, model_name=None):
         if model_name == "gemini-3.8-flash":
-            return CustomerTools(user), fallback_chat, "gemini-3.8-flash"
+            return CustomerTools(user), busy_fallback_chat, "gemini-3.8-flash"
+        if model_name == "gemini-3.5-flash-lite":
+            return CustomerTools(user), fallback_chat, "gemini-3.5-flash-lite"
         return CustomerTools(user), primary_chat, "gemini-4-hydrogen"
 
     monkeypatch.setattr(mgr, "_init_chat", mock_init_chat)
@@ -236,13 +243,16 @@ async def test_gemini_model_fallback_on_error(
     # 1. User gets the successful response from fallback model
     assert response_text == "Hello! I am ready to help you shop."
 
-    # 2. Verify primary model was tried, failed, and fallback model was called
+    # 2. Verify primary model and first fallback were tried, failed, and second fallback succeeded
     primary_chat.send_message.assert_called_once_with("Find me a mechanical keyboard")
+    busy_fallback_chat.send_message.assert_called_once_with(
+        "Find me a mechanical keyboard"
+    )
     fallback_chat.send_message.assert_called_once_with("Find me a mechanical keyboard")
 
-    # 3. Session now points to the fallback model
+    # 3. Session now points to the working fallback model
     session = mgr._sessions["+15554443322"]
-    assert session.current_model == "gemini-3.8-flash"
+    assert session.current_model == "gemini-3.5-flash-lite"
     assert session.turn_count == 1
 
 
